@@ -1,6 +1,10 @@
-[![Get Going Fast](Live-Assistant/preview1/brain.png)](https://getgoingfast.pro/tools/)
+[![GGF Live Assistant](ggf-live-assistant.png)](https://getgoingfast.pro/tools/minicpm-assistant/)
 
-# GGF Live Assistant manual preview
+# GGF Live Assistant
+
+[GGF Live Assistant on Get Going Fast](https://getgoingfast.pro/tools/minicpm-assistant/)
+
+## Manual installation for Windows
 
 Run voice, text, camera and selected-window sessions on Windows. The server listens on localhost. Start voice requests microphone access. Stop session ends capture. Close app releases the model.
 
