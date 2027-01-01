@@ -1,0 +1,10 @@
+/.venv/
+/models/
+/runtime/
+/native/
+/upstream/
+/temp/
+/*-cache/
+__pycache__/
+*.pyc
+/read-only-models.txt

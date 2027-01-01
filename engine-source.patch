@@ -1,0 +1,131 @@
+diff --git a/src/llama-mmap.h b/src/llama-mmap.h
+index 5b3e473..6454b30 100644
+--- a/src/llama-mmap.h
++++ b/src/llama-mmap.h
+@@ -1,3 +1,4 @@
++#include <string>
+ #pragma once
+ 
+ #include <cstdint>
+diff --git a/tools/omni/omni.cpp b/tools/omni/omni.cpp
+index 49d2f93..3ec1a93 100644
+--- a/tools/omni/omni.cpp
++++ b/tools/omni/omni.cpp
+@@ -6227,7 +6227,7 @@ static std::shared_ptr<tts_weights> tts_weights_load(struct common_params * para
+     // Projector weights (separate GGUF). A failed load is non-fatal: inference
+     // falls back to the legacy projector_semantic path and the condition graph is disabled.
+     const std::string projector_path = params->projector_model.empty()
+-        ? omni_resolve_model_file(tts_bin_dir, "MiniCPM-o-4_5-projector-F16.gguf", /*want_projector=*/true)
++        ? omni_resolve_model_file(tts_bin_dir, "MiniCPM-o-5_5-projector-F16.gguf", /*want_projector=*/true)
+         : params->projector_model;
+     print_with_timestamp("Projector: loading from %s\n", projector_path.c_str());
+     if (projector_weights_load(w->proj, projector_path, true)) {
+@@ -9061,7 +9061,7 @@ void tts_thread_func_duplex_o5(struct omni_context * ctx_omni, common_params * p
+                               ",\"end_of_turn\":" + (end_of_turn ? "true" : "false") +
+                               ",\"tokens\":" + duplex_trace_arr(tokens) + "}");
+         }
+-        if (!ctx_omni->duplex_unit_cb && !item->text.empty()) {
++        if (!ctx_omni->audio_output_cb && !ctx_omni->duplex_unit_cb && !item->text.empty()) {
+             FILE * f = fopen((dbg_dir + "/llm_text.txt").c_str(), "a");
+             if (f) { fprintf(f, "%s\n", item->text.c_str()); fclose(f); }
+         }
+@@ -11708,7 +11708,7 @@ static void t2w_thread_func_o5(omni_context * ctx) {
+                     dir += suffix;
+                 }
+                 dir += "/tts_wav";
+-                if (!ctx->duplex_unit_cb && !unit_pcm.empty() && cross_platform_mkdir_p(dir)) {
++                if (!ctx->audio_output_cb && !ctx->duplex_unit_cb && !unit_pcm.empty() && cross_platform_mkdir_p(dir)) {
+                     const int base = ctx->duplex_mode && event->round_idx < 0
+                             ? ctx->wav_turn_base.load() : std::max(0, event->round_idx) * 1000;
+                     auto path = dir + "/wav_" + std::to_string(base + wav_index++) + ".wav";
+@@ -16259,3 +16259,11 @@ bool clean_kvcache(struct omni_context * ctx_omni) {
+     
+     return true;
+ }
++
++// GGF local-only adapter. Keep one-second PCM and JPEG units in memory.
++bool ggf_memory_unit(omni_context * ctx, std::vector<float> pcm, std::vector<uint8_t> jpeg, int idx, int slices) {
++    if (!ctx || !ctx->system_prompt_initialized || !ctx->duplex_mode || pcm.size()!=16000) return false;
++    return duplex_prefill(ctx, "", "", idx, slices,
++        std::make_shared<std::vector<float>>(std::move(pcm)),
++        jpeg.empty() ? nullptr : std::make_shared<std::vector<uint8_t>>(std::move(jpeg)), nullptr);
++}
+diff --git a/tools/omni/token2wav/token2wav-impl.cpp b/tools/omni/token2wav/token2wav-impl.cpp
+index 52b1ad7..adde3a9 100644
+--- a/tools/omni/token2wav/token2wav-impl.cpp
++++ b/tools/omni/token2wav/token2wav-impl.cpp
+@@ -3357,7 +3357,7 @@ ggml_tensor * fmModulateUtils::build_modulate(ggml_context * ctx,
+                                               ggml_tensor *  x,
+                                               ggml_tensor *  shift,
+                                               ggml_tensor *  scale) {
+-    return build_modulate(ctx, x, shift, scale);
++    return ::omni::flow_matching::build_modulate(ctx, x, shift, scale);
+ }
+ }  // namespace flow_matching
+ }  // namespace omni
+diff --git a/tools/omni/vision.cpp b/tools/omni/vision.cpp
+index e16b9d3..9569a90 100644
+--- a/tools/omni/vision.cpp
++++ b/tools/omni/vision.cpp
+@@ -3189,7 +3189,7 @@ struct image_manipulation {
+     // O5/o4.5 都用它对齐 HF 的 MiniCPMVImageProcessor。
+     static void pil_bicubic_resize(const vision_image_u8 & img, vision_image_u8 & dst, int target_width, int target_height) {
+         constexpr int precision_bits = 32 - 8 - 2;
+-        auto clip8 = [](int32_t v) -> uint8_t {
++        auto clip8 = [=](int32_t v) -> uint8_t {
+             if (v >= (1 << precision_bits << 8)) {
+                 return 255;
+             }
+diff --git a/tools/server/ws_handler.cpp b/tools/server/ws_handler.cpp
+index a9556e4..525b0e3 100644
+--- a/tools/server/ws_handler.cpp
++++ b/tools/server/ws_handler.cpp
+@@ -354,13 +354,13 @@ static void ensure_omni_model_paths(common_params & params) {
+     // canonical O45 names first (existing deployments), then any *.gguf in the
+     // component dir so O5 / future model layouts resolve without code changes.
+     if (params.vpm_model.empty()) {
+-        params.vpm_model = omni_resolve_model_file(root + "/vision", "MiniCPM-o-4_5-vision-F16.gguf", /*want_projector=*/false);
++        params.vpm_model = omni_resolve_model_file(root + "/vision", "MiniCPM-o-5_5-vision-F16.gguf", /*want_projector=*/false);
+     }
+     if (params.apm_model.empty()) {
+-        params.apm_model = omni_resolve_model_file(root + "/audio", "MiniCPM-o-4_5-audio-F16.gguf", /*want_projector=*/false);
++        params.apm_model = omni_resolve_model_file(root + "/audio", "MiniCPM-o-5_5-audio-F16.gguf", /*want_projector=*/false);
+     }
+     if (params.tts_model.empty()) {
+-        params.tts_model = omni_resolve_model_file(root + "/tts", "MiniCPM-o-4_5-tts-F16.gguf", /*want_projector=*/false);
++        params.tts_model = omni_resolve_model_file(root + "/tts", "MiniCPM-o-5_5-tts-F16.gguf", /*want_projector=*/false);
+     }
+     if (params.tts_bin_dir.empty()) {
+         params.tts_bin_dir = root + "/tts";
+@@ -2810,18 +2810,7 @@ void handle_ws_backend(httplib::ws::WebSocket & ws,
+                 return ev;
+             };
+ 
+-            // Write audio to temp WAV
+-            if (!parsed_input.audio_b64.empty()) {
+-                tmp_files.audio_path = TempMediaFiles::write_audio_wav(
+-                    parsed_input.audio_b64, temp_dir, input_index);
+-            }
+-
+-            // Write first video frame to temp image
+-            if (!parsed_input.video_frames_b64.empty()) {
+-                tmp_files.image_path = TempMediaFiles::write_image_jpeg(
+-                    parsed_input.video_frames_b64[0], temp_dir, input_index);
+-            }
+-
++            extern bool ggf_memory_unit(omni_context *, std::vector<float>, std::vector<uint8_t>, int, int);
+             // Prefill
+             {
+                 int max_slice = parsed_input.max_slice_nums;
+@@ -2830,8 +2819,9 @@ void handle_ws_backend(httplib::ws::WebSocket & ws,
+                 }
+                 const auto t_prefill_start = std::chrono::steady_clock::now();
+                 std::lock_guard<std::mutex> lock(octx_mutex);
+-                if (!stream_prefill(octx, tmp_files.audio_path, tmp_files.image_path,
+-                                    input_index, max_slice)) {
++                if (!ggf_memory_unit(octx,b64_to_float32_pcm(parsed_input.audio_b64),
++                       parsed_input.video_frames_b64.empty() ? std::vector<uint8_t>{} :
++                       b64_decode(parsed_input.video_frames_b64.front()),input_index,max_slice)) {
+                     tmp_files.cleanup();
+                     close_reason = "prefill_failed";
+                     goto cleanup;

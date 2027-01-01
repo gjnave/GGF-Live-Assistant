@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="ggf" content="API_TOKEN"><title>GGF Live Assistant</title><link rel="stylesheet" href="ui.css"></head>
+<body><main><header><div><small>GET GOING FAST · LOCAL AI</small><h1>GGF Live Assistant</h1><p>Talk through what’s on your screen, one window at a time.</p><a href="https://getgoingfast.pro/" rel="noreferrer" target="_blank">GetGoingFast.pro ↗</a><a href="https://www.youtube.com/@TheAIHobbyGuy" rel="noreferrer" target="_blank">TheAIHobbyGuy ↗</a></div><strong>Your Time Is Limited.<br><em>Get Going Fast.</em></strong><img src="brain.png" alt="Get Going Fast brain"></header>
+<div class="bar"><span class="pill">Local only</span><span id="stat">Checking hardware…</span><button id="settingsButton">Settings</button><button id="release">Release models</button><button id="quit">Close app</button></div>
+<details id="settings"><summary>Models &amp; setup · <span id="model">Checking files…</span></summary><p>MiniCPM-o 5.5 · mixed Q3 with audio, vision, TTS and Token2Wav. Model downloads connect only to the official Hugging Face repository.</p><div class="row"><button id="download">Download or verify · 17.70 GiB</button><button id="pause">Pause download</button></div><p id="progress" role="status"></p></details>
+<p role="alert" id="err"></p><article><div class="stack"><section><small>SESSION</small><h2>Voice &amp; devices</h2>
+<label>Microphone<select id="mic"><option value="">System default</option></select></label>
+<label>Speaker<select id="speaker"><option value="">System default</option></select></label>
+<label>Camera<select id="camera"><option value="">System default</option></select></label>
+<div class="row"><button id="refresh">Refresh devices</button><button id="start" class="primary">Start voice</button></div>
+<p class="muted">Use headphones for interruption tests. The microphone starts only after you choose Start voice. Stop ends sharing and audio.</p>
+<label>Voice volume<input id="volume" type="range" min="0" max="1" value=".8" step=".05"></label></section>
+<section><small>MODEL OPTIONS</small><label>Text chat instructions<textarea id="instructions" rows="3" maxlength="1200">Answer in English. Keep replies short and practical.</textarea></label>
+<label>Temperature<input id="temp" type="number" min=".1" max="1.5" step=".1" value=".7"></label>
+<div class="row"><label>GPU layers<input id="layers" type="number" value="99" max="99" min="0"></label><label>Context<select id="context"><option>4096</option><option selected>8192</option><option>16384</option></select></label></div><p class="muted">New sessions use these settings. Lower GPU layers offload more work to the CPU. Performance varies.</p></section></div>
+<div class="stack"><section><div class="bar"><h2 id="state">Stopped</h2><button id="stop" class="stop">Stop session</button></div>
+<div class="row"><span class="pill" id="micLight">Mic off</span><span class="pill" id="camLight">Camera off</span><span class="pill" id="shareLight">Screen off</span></div>
+<div class="view"><video id="screen" autoplay playsinline muted hidden></video><div id="history" role="log"></div></div>
+<div class="row"><button id="cam" disabled>Start camera</button><button id="share" disabled>Share window or screen</button><button id="hide" disabled>Stop video</button></div>
+<p class="muted">One source at a time. Switching tabs or minimizing stops capture. No automatic actions or saved conversation.</p></section>
+<section><h2>Text chat</h2><p class="muted">Stop voice before switching to text. Enter sends a message.</p><label>Message<textarea id="prompt" rows="3" maxlength="4096"></textarea></label><div class="row"><button id="send" class="primary">Send</button><button id="reset">New chat</button></div></section></div></article>
+
+<details><summary>Session log</summary><div id="log"></div></details><footer>OpenBMB MiniCPM-o 5.5 · llama.cpp-omni · Local preview</footer></main><script src="ui.js"></script></body></html>
